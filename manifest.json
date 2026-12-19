@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/autopilot9926/Keskonsregarde/main/logo.png",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "changelog": "Movies now start on Android TV and in the Android app. Much better movie selection: every genre, the rating and the year now count, so each mood gets movies that really suit it.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/autopilot9926/Keskonsregarde/releases/download/v1.1.0.0/keskonsregarde_1.1.0.0.zip",
+        "checksum": "8e3719d49a0238625474c7c539bb17b9",
+        "timestamp": "2026-12-19T12:04:45Z"
+      },
+      {
         "version": "1.0.0.0",
         "changelog": "First release. Three-step quiz in the browser with three movie suggestions. TV mode: play one of the plugin's videos and a random movie starts in its place. When too few movies match, the closest ones are suggested. Interface in English and French. Requires Jellyfin 12.4 or later.",
         "targetAbi": "12.4.0.0",
