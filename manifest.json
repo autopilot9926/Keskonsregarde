@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/autopilot9926/Keskonsregarde/main/logo.png",
     "versions": [
       {
+        "version": "1.2.0.0",
+        "changelog": "More reliable on TV: when the app has lost its connection to the server, the draw now waits for it to come back instead of giving up. Closing the video cancels the draw.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/autopilot9926/Keskonsregarde/releases/download/v1.2.0.0/keskonsregarde_1.2.0.0.zip",
+        "checksum": "12165401d1df513554a16ac3377519ba",
+        "timestamp": "2026-12-19T21:14:28Z"
+      },
+      {
         "version": "1.1.0.0",
         "changelog": "Movies now start on Android TV and in the Android app. Much better movie selection: every genre, the rating and the year now count, so each mood gets movies that really suit it.",
         "targetAbi": "12.4.0.0",
