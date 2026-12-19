@@ -1,0 +1,107 @@
+<p align="center"><img src="logo.png" alt="Keskonsregarde" width="480"></p>
+
+<h1 align="center">Keskonsregarde for Jellyfin</h1>
+
+<p align="center">
+Can't decide what to watch? Answer three questions, or play one video on your TV,<br>
+and Jellyfin picks a movie that matches your mood.
+</p>
+
+<p align="center">
+<img alt="Jellyfin 12.4+" src="https://img.shields.io/badge/Jellyfin-12.4%2B-00a4dc">
+<img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue">
+</p>
+
+<p align="center"><a href="README.fr.md">Lire en français</a></p>
+
+---
+
+## Features
+
+- **A three-step quiz in the browser**: new or already watched, how much time you have, what mood you are in. Three movies come up, ready to play.
+- **Works on TV too**: tick one box and a **Keskonsregarde** library appears on Android TV and other apps. Play one of its videos and a random movie starts in its place.
+- **Ready to use**: six draws are provided (surprise, quick evening, unwind, thrills, spectacle, food for thought). Change them or add your own from the dashboard.
+- **Respects each user**: a draw only picks movies that the user is allowed to watch.
+- **Always an answer**: when too few movies match exactly, the closest ones complete the suggestions, and each card says what differs.
+- **Never the same three**: the last five movies suggested to you are set aside while there are others to offer.
+- **Nothing to configure outside Jellyfin**: no other plugin, no file to edit, no video to create.
+- **English and French**, following Jellyfin's language.
+
+## Screenshots
+
+| Quiz | Suggestions |
+|---|---|
+| ![Quiz](docs/quiz.png) | ![Suggestions](docs/results.png) |
+
+| Library for TV | Dashboard |
+|---|---|
+| ![Library](docs/library.png) | ![Dashboard](docs/dashboard.png) |
+
+## Installation
+
+1. In Jellyfin, open **Dashboard → Plugins → Repositories** and add a repository with this URL:
+
+   ```
+   https://raw.githubusercontent.com/autopilot9926/Keskonsregarde/main/manifest.json
+   ```
+
+2. Open **Catalog**, select **Keskonsregarde** and click **Install**.
+3. Restart Jellyfin when asked (**Dashboard → Restart**).
+4. Reload the web client once. The **What to watch?** button now appears at the top of every page.
+
+Requires **Jellyfin 12.4 or later**. Tested with the official Docker image and the linuxserver.io image, including behind a reverse proxy with a base URL.
+
+## Usage
+
+### In the browser
+
+Click **What to watch?** and answer the three questions. Then click **Watch**, **Draw again** for three other movies, or **Edit** to change your answers. The last step can also be refined by genre, rating or period.
+
+### On TV and in other apps
+
+1. Open **Dashboard → Keskonsregarde** and tick **Also use it on TV and in other apps**.
+2. On the TV, open the new **Keskonsregarde** library and play a video, for example **Thrills**. After a moment, a random movie replaces it.
+
+The app must accept remote control from Jellyfin, as the official Android TV app does. If you restrict users to certain libraries, give them access to this one too.
+
+## Settings
+
+Everything is in **Dashboard → Keskonsregarde**. Each draw has a name, a mood, a running time and a watched status, and optionally genres, years, a minimum rating or a video of your own. The play icon tries a draw without starting anything.
+
+| Setting | Default | Description |
+|---|---|---|
+| Use it on TV and in other apps | Off | Creates the library and its videos. Unticking removes them. |
+| Show the button in the browser | On | Applied the next time the page is loaded. |
+| Show the title of the chosen movie | On | Short message on the TV. `{title}` and `{year}` are replaced. |
+| Message when no movie is available | No movie available. | Shown on the TV if the account has access to no movie. |
+| Delay before the movie | 1500 ms | Increase it if a slow device stays on the video. |
+| Minimum time between two draws | 5 s | Per device, 3 s at least. |
+
+## How movies are chosen
+
+1. Movies that meet all your criteria are drawn at random.
+2. If there are fewer than three, the closest ones are added: a movie ten minutes too long comes before a movie of another mood. The mood counts most, then the watched status, the running time, the rating and the period.
+3. The last five suggestions only come back when nothing close enough is left.
+
+Moods rely on your movies' genres. English, French, German, Spanish, Italian, Portuguese and Dutch names are recognized:
+
+| Mood | Genres |
+|---|---|
+| Unwind | Comedy, animation, adventure |
+| Thrills | Horror, thriller |
+| Spectacle | Science fiction, fantasy, action |
+| Food for thought | Drama, mystery, documentary |
+
+## Security
+
+- **Each user stays in their own library.** The server identifies the user from their session, never from what the browser sends, and applies their library access and parental controls.
+- **Settings are for administrators only**, and every value is checked on the server.
+- **Titles and synopses are displayed as plain text**, so metadata cannot run code in the page.
+- **Nothing sensitive in the logs**: no user name, token or file path.
+- **No changes to your installation.** The plugin never writes to Jellyfin's files or to your media. It only keeps its videos in Jellyfin's data folder, and uninstalling it removes them.
+
+The full review is in [SECURITY.md](SECURITY.md).
+
+## License
+
+[GPL-3.0](LICENSE)

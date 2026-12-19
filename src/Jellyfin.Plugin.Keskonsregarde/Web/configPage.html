@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Keskonsregarde</title>
+</head>
+<body>
+<div id="KeskonsregardeConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-require="emby-input,emby-button,emby-select,emby-checkbox">
+    <!-- Only Jellyfin's own components and theme; these few rules only lay them out. -->
+    <style>
+        #KeskonsregardeConfigPage .kk-hide { display: none !important; }
+        #KeskonsregardeConfigPage .kk-panel { padding: 1em 1.2em .4em; margin-bottom: 2em; border-radius: .3em; background: rgba(127, 127, 127, .1); }
+        #KeskonsregardeConfigPage .kk-actions { display: flex; flex-wrap: wrap; gap: .5em; margin: 1em 0; }
+        #KeskonsregardeConfigPage .kk-actions .emby-button { margin: 0; }
+        #KeskonsregardeConfigPage .kk-off { opacity: .5; }
+        #KeskonsregardeConfigPage .kk-danger { color: #cc3333; }
+        #KeskonsregardeConfigPage summary { display: flex; align-items: center; gap: .3em; cursor: pointer; list-style: none; }
+        #KeskonsregardeConfigPage summary::-webkit-details-marker { display: none; }
+        #KeskonsregardeConfigPage summary .material-icons { transition: transform .15s; }
+        #KeskonsregardeConfigPage details[open] > summary .material-icons { transform: rotate(90deg); }
+        #KeskonsregardeConfigPage summary .sectionTitle { margin: .4em 0; }
+    </style>
+    <div data-role="content">
+        <div class="content-primary">
+
+            <div class="verticalSection">
+                <div class="sectionTitleContainer flex align-items-center">
+                    <h2 class="sectionTitle">Keskonsregarde</h2>
+                    <button is="emby-button" type="button" id="kkAdd" class="fab submit sectionTitleButton" style="margin-left:1em;" data-title="newDraw">
+                        <span class="material-icons add" aria-hidden="true"></span>
+                    </button>
+                </div>
+                <p class="fieldDescription" style="margin:.2em 0 1.2em;" data-t="intro"></p>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label><input is="emby-checkbox" type="checkbox" id="kkTv" /><span data-t="tv"></span></label>
+                    <div class="fieldDescription checkboxFieldDescription" data-t="tvHint"></div>
+                </div>
+            </div>
+
+            <form class="kk-panel kk-hide" id="kkEditor">
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" id="kkName" maxlength="100" required data-label="name" />
+                    <div class="fieldDescription" data-t="nameHint"></div>
+                </div>
+                <div class="selectContainer">
+                    <select is="emby-select" id="kkMood" data-label="mood">
+                        <option value="Any" data-t="Any"></option>
+                        <option value="Unwind" data-t="UnwindLong"></option>
+                        <option value="Thrill" data-t="ThrillLong"></option>
+                        <option value="Spectacle" data-t="SpectacleLong"></option>
+                        <option value="Think" data-t="ThinkLong"></option>
+                    </select>
+                </div>
+                <div class="selectContainer">
+                    <select is="emby-select" id="kkDuration" data-label="duration">
+                        <option value="Any" data-t="Any"></option>
+                        <option value="Short" data-t="Short"></option>
+                        <option value="Medium" data-t="Medium"></option>
+                        <option value="Long" data-t="Long"></option>
+                    </select>
+                </div>
+                <div class="selectContainer">
+                    <select is="emby-select" id="kkStatus" data-label="status">
+                        <option value="Any" data-t="Any"></option>
+                        <option value="Unwatched" data-t="Unwatched"></option>
+                        <option value="Watched" data-t="Watched"></option>
+                    </select>
+                </div>
+                <details id="kkMore">
+                    <summary><span class="material-icons chevron_right" aria-hidden="true"></span><h3 class="sectionTitle" data-t="more"></h3></summary>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="kkGenres" data-label="genres" />
+                        <div class="fieldDescription" data-t="genresHint"></div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" id="kkMinYear" min="1870" max="2200" data-label="minYear" />
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" id="kkMaxYear" min="1870" max="2200" data-label="maxYear" />
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" id="kkRating" min="0" max="10" step="0.1" data-label="rating" />
+                    </div>
+                    <div class="selectContainer">
+                        <select is="emby-select" id="kkVideo" data-label="video"></select>
+                        <div class="fieldDescription" data-t="videoHint"></div>
+                    </div>
+                    <div class="checkboxContainer">
+                        <label><input is="emby-checkbox" type="checkbox" id="kkEnabled" /><span data-t="enabled"></span></label>
+                    </div>
+                </details>
+                <div class="kk-actions">
+                    <button is="emby-button" type="submit" class="raised button-submit"><span data-t="save"></span></button>
+                    <button is="emby-button" type="button" class="raised button-cancel" id="kkCancel"><span data-t="cancel"></span></button>
+                </div>
+            </form>
+
+            <div class="verticalSection">
+                <h2 class="sectionTitle" data-t="draws"></h2>
+                <div class="paperList" id="kkList"></div>
+            </div>
+
+            <form id="kkSettings">
+                <details class="verticalSection">
+                    <summary><span class="material-icons chevron_right" aria-hidden="true"></span><h2 class="sectionTitle" data-t="settings"></h2></summary>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="EnableWebButton" /><span data-t="webButton"></span></label>
+                        <div class="fieldDescription checkboxFieldDescription" data-t="webButtonHint"></div>
+                    </div>
+                    <h3 data-t="onTv"></h3>
+                    <div class="checkboxContainer">
+                        <label><input is="emby-checkbox" type="checkbox" id="ShowTvMessage" /><span data-t="showMessage"></span></label>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="TvMessageTemplate" maxlength="200" data-label="message" />
+                        <div class="fieldDescription" data-t="messageHint"></div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="NoMatchMessage" maxlength="200" data-label="noMatch" />
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" id="PlayDelayMs" min="0" max="10000" required data-label="delay" />
+                        <div class="fieldDescription" data-t="delayHint"></div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" id="CooldownSeconds" min="3" max="300" required data-label="cooldown" />
+                    </div>
+                    <button is="emby-button" type="submit" class="raised button-submit block"><span data-t="save"></span></button>
+                </details>
+            </form>
+        </div>
+    </div>
+    <script type="text/javascript">
+        // Jellyfin rewrites "dollar + brace" in plugin pages, so there are no template literals here.
+        // Names come from the library: they are only ever written with textContent.
+        (function () {
+            var pluginId = 'b7d0c3f4-2e6a-4c19-9a58-5f1e8d7a3c62';
+            var root = document.querySelector('#KeskonsregardeConfigPage');
+            var config = { Profiles: [] };
+            var edited = null;
+
+            var ICONS = { Any: 'casino', Unwind: 'sentiment_very_satisfied', Thrill: 'bolt', Spectacle: 'rocket_launch', Think: 'psychology' };
+
+            var I18N = {
+                fr: {
+                    intro: 'Choisit un film au hasard selon l’envie du moment. Dans le navigateur, le bouton « Keskonsregarde ? » est en haut de chaque page.',
+                    tv: 'Utiliser aussi sur la TV et les autres applications',
+                    tvHint: 'Ajoute une médiathèque « Keskonsregarde » avec une vidéo par tirage ci-dessous. Lancer l’une de ces vidéos démarre un film au hasard. Décocher la retire.',
+                    newDraw: 'Nouveau tirage', draws: 'Tirages pour la TV', more: 'Plus de critères', settings: 'Réglages',
+                    name: 'Nom', nameHint: 'C’est le titre affiché sur la TV.', mood: 'Ambiance', duration: 'Durée', status: 'Déjà vu ?',
+                    Any: 'Peu importe',
+                    UnwindLong: 'Se vider la tête (comédie, animation, aventure)', ThrillLong: 'Frisson (horreur, thriller)',
+                    SpectacleLong: 'Claque visuelle (SF, fantastique, action)', ThinkLong: 'Réfléchir (drame, mystère, documentaire)',
+                    Short: 'Moins de 1 h 35', Medium: 'De 1 h 35 à 2 h 10', Long: 'Plus de 2 h 10',
+                    Unwatched: 'Jamais vu', Watched: 'Déjà vu', all: 'Tous les films',
+                    genres: 'Genres', genresHint: 'Séparés par des virgules. Remplacent l’ambiance.',
+                    minYear: 'À partir de l’année', maxYear: 'Jusqu’à l’année', rating: 'Note minimale (sur 10)',
+                    video: 'Vidéo', videoHint: 'Par défaut, le plugin crée la vidéo. Vous pouvez aussi utiliser une courte vidéo de vos médiathèques.',
+                    ownVideo: 'Créée par le plugin', currentVideo: 'Vidéo actuelle', enabled: 'Tirage actif', off: 'désactivé',
+                    save: 'Enregistrer', cancel: 'Annuler', tryIt: 'Essayer', edit: 'Modifier', remove: 'Supprimer',
+                    confirm: 'Cliquez encore une fois pour supprimer.', empty: 'Aucun tirage. Ajoutez-en un avec le bouton +.',
+                    drawn: 'Film tiré : ', near: ', le plus proche', nothing: 'Votre compte n’a accès à aucun film.', failed: 'L’opération a échoué.', invalid: 'Enregistrement refusé : vérifiez les valeurs.',
+                    webButton: 'Afficher le bouton dans le navigateur', webButtonHint: 'Pris en compte au prochain chargement de la page.',
+                    onTv: 'Sur la TV', showMessage: 'Afficher le titre du film choisi', message: 'Message', messageHint: '{title} et {year} sont remplacés par le titre et l’année.',
+                    noMatch: 'Message si aucun film n’est disponible', delay: 'Délai avant le film (millisecondes)',
+                    delayHint: 'À augmenter si un appareil lent reste sur la vidéo.', cooldown: 'Délai minimal entre deux tirages sur un appareil (secondes)'
+                },
+                en: {
+                    intro: 'Picks a random movie to match your mood. In the browser, the “What to watch?” button is at the top of every page.',
+                    tv: 'Also use it on TV and in other apps',
+                    tvHint: 'Adds a “Keskonsregarde” library with one video per draw below. Playing one of these videos starts a random movie. Untick to remove it.',
+                    newDraw: 'New draw', draws: 'Draws for TV', more: 'More criteria', settings: 'Settings',
+                    name: 'Name', nameHint: 'This is the title shown on the TV.', mood: 'Mood', duration: 'Running time', status: 'Already watched?',
+                    Any: 'Anything',
+                    UnwindLong: 'Unwind (comedy, animation, adventure)', ThrillLong: 'Thrills (horror, thriller)',
+                    SpectacleLong: 'Spectacle (sci-fi, fantasy, action)', ThinkLong: 'Food for thought (drama, mystery, documentary)',
+                    Short: 'Under 1 h 35', Medium: '1 h 35 to 2 h 10', Long: 'Over 2 h 10',
+                    Unwatched: 'Never watched', Watched: 'Already watched', all: 'All movies',
+                    genres: 'Genres', genresHint: 'Separated by commas. They replace the mood.',
+                    minYear: 'From year', maxYear: 'Up to year', rating: 'Minimum rating (out of 10)',
+                    video: 'Video', videoHint: 'By default, the plugin creates the video. You can also use a short video from your libraries.',
+                    ownVideo: 'Created by the plugin', currentVideo: 'Current video', enabled: 'Draw enabled', off: 'disabled',
+                    save: 'Save', cancel: 'Cancel', tryIt: 'Try it', edit: 'Edit', remove: 'Delete',
+                    confirm: 'Click once more to delete.', empty: 'No draws. Add one with the + button.',
+                    drawn: 'Movie drawn: ', near: ', the closest one', nothing: 'Your account has access to no movie.', failed: 'The operation failed.', invalid: 'Not saved: please check the values.',
+                    webButton: 'Show the button in the browser', webButtonHint: 'Applied the next time the page is loaded.',
+                    onTv: 'On TV', showMessage: 'Show the title of the chosen movie', message: 'Message', messageHint: '{title} and {year} are replaced by the title and the year.',
+                    noMatch: 'Message when no movie is available', delay: 'Delay before the movie (milliseconds)',
+                    delayHint: 'Increase it if a slow device stays on the video.', cooldown: 'Minimum time between two draws on a device (seconds)'
+                }
+            };
+
+            function get(id) { return root.querySelector('#' + id); }
+            function show(node, visible) { node.classList.toggle('kk-hide', !visible); }
+            function toast(text) { Dashboard.alert(text); }
+            function t(key) {
+                var lang = document.documentElement.getAttribute('lang') || navigator.language || 'en';
+                return I18N[/^fr/i.test(lang) ? 'fr' : 'en'][key];
+            }
+
+            function translate() {
+                root.querySelectorAll('[data-t]').forEach(function (n) { n.textContent = t(n.getAttribute('data-t')); });
+                root.querySelectorAll('[data-title]').forEach(function (n) { n.title = t(n.getAttribute('data-title')); });
+                root.querySelectorAll('[data-label]').forEach(function (n) {
+                    var text = t(n.getAttribute('data-label'));
+                    n.setAttribute('label', text);
+                    if (n.setLabel) { n.setLabel(text); } else if (typeof n.label === 'function') { n.label(text); }
+                });
+            }
+
+            /** Applies a change to the latest saved settings, so that nothing else is overwritten. */
+            function update(change) {
+                Dashboard.showLoadingMsg();
+                return ApiClient.getPluginConfiguration(pluginId).then(function (latest) {
+                    latest.Profiles = latest.Profiles || [];
+                    change(latest);
+                    return ApiClient.updatePluginConfiguration(pluginId, latest).then(function (result) {
+                        config = latest;
+                        render();
+                        window.dispatchEvent(new Event('keskonsregarde-settings'));
+                        Dashboard.processPluginConfigurationUpdateResult(result);
+                        return true;
+                    });
+                }).catch(function (error) {
+                    toast(t(error && error.status === 400 ? 'invalid' : 'failed'));
+                    render();
+                    return false;
+                }).finally(function () { Dashboard.hideLoadingMsg(); });
+            }
+
+            /* ---------- list ---------- */
+            /** The genres in brackets in the name of a mood. */
+            function moodGenres(mood) {
+                var genres = t(mood + 'Long').split('(')[1].slice(0, -1);
+                return genres.charAt(0).toUpperCase() + genres.slice(1);
+            }
+
+            function describe(p) {
+                var parts = [];
+                if (p.Genres && p.Genres.length) { parts.push(p.Genres.join(', ')); } else if (p.Mood !== 'Any') { parts.push(moodGenres(p.Mood)); }
+                if (p.Duration !== 'Any') { parts.push(t(p.Duration)); }
+                if (p.WatchStatus !== 'Any') { parts.push(t(p.WatchStatus)); }
+                if (p.MinYear || p.MaxYear) { parts.push((p.MinYear || '…') + ' – ' + (p.MaxYear || '…')); }
+                if (p.MinCommunityRating) { parts.push('★ ' + p.MinCommunityRating + '+'); }
+                if (!parts.length) { parts.push(t('all')); }
+                if (!p.Enabled) { parts.push(t('off')); }
+                return parts.join(' · ');
+            }
+
+            function element(tag, className, text) {
+                var node = document.createElement(tag);
+                node.className = className;
+                if (text) { node.textContent = text; }
+                return node;
+            }
+
+            function action(icon, label, onClick) {
+                var button = element('button', 'paper-icon-button-light');
+                button.type = 'button';
+                button.title = label;
+                button.setAttribute('aria-label', label);
+                button.appendChild(element('span', 'material-icons ' + icon));
+                button.addEventListener('click', onClick);
+                return button;
+            }
+
+            function render() {
+                get('kkTv').checked = config.EnableTriggers === true;
+                var list = get('kkList');
+                list.textContent = '';
+                config.Profiles.forEach(function (p) {
+                    var row = element('div', 'listItem listItem-border' + (p.Enabled ? '' : ' kk-off'));
+                    var body = element('div', 'listItemBody two-line');
+                    body.appendChild(element('h3', 'listItemBodyText', p.Name));
+                    body.appendChild(element('div', 'listItemBodyText secondary', describe(p)));
+                    row.appendChild(element('span', 'material-icons listItemIcon listItemIcon-transparent ' + (p.Mood === 'Any' && p.Duration !== 'Any' ? 'schedule' : ICONS[p.Mood])));
+                    row.appendChild(body);
+                    row.appendChild(action('play_circle_outline', t('tryIt'), function () { tryDraw(p); }));
+                    row.appendChild(action('edit', t('edit'), function () { openEditor(p); }));
+                    row.appendChild(action('delete', t('remove'), function () { remove(this, p); }));
+                    list.appendChild(row);
+                });
+                if (!config.Profiles.length) { list.appendChild(element('div', 'fieldDescription', t('empty'))); }
+            }
+
+            function tryDraw(p) {
+                ApiClient.ajax({
+                    type: 'POST', url: ApiClient.getUrl('Keskonsregarde/triggers/test'), dataType: 'json',
+                    contentType: 'application/json', data: JSON.stringify(p)
+                }).then(function (movies) {
+                    toast(movies.length ? t('drawn') + movies[0].Name + (movies[0].Year ? ' (' + movies[0].Year + ')' : '') + (movies[0].Differences.length ? t('near') : '') : t('nothing'));
+                }, function () { toast(t('failed')); });
+            }
+
+            function remove(button, p) {
+                var icon = button.querySelector('.material-icons');
+                if (!icon.classList.contains('kk-danger')) {
+                    icon.classList.add('kk-danger');
+                    toast(t('confirm'));
+                    setTimeout(function () { icon.classList.remove('kk-danger'); }, 4000);
+                    return;
+                }
+                if (edited && edited.Id === p.Id) { closeEditor(); }
+                update(function (c) { c.Profiles = c.Profiles.filter(function (x) { return x.Id !== p.Id; }); });
+            }
+
+            /* ---------- editor ---------- */
+            function newId() {
+                // crypto.randomUUID only exists over HTTPS.
+                return Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+            }
+
+            function openEditor(p) {
+                edited = p || {
+                    Id: newId(), Name: '', Enabled: true, ItemId: '', VideoPath: '', Mood: 'Any', Duration: 'Any', WatchStatus: 'Any', Genres: [],
+                    MinYear: null, MaxYear: null, MinCommunityRating: null
+                };
+                get('kkName').value = edited.Name;
+                get('kkMood').value = edited.Mood;
+                get('kkDuration').value = edited.Duration;
+                get('kkStatus').value = edited.WatchStatus;
+                get('kkGenres').value = (edited.Genres || []).join(', ');
+                get('kkMinYear').value = edited.MinYear || '';
+                get('kkMaxYear').value = edited.MaxYear || '';
+                get('kkRating').value = edited.MinCommunityRating || '';
+                get('kkEnabled').checked = edited.Enabled;
+                var custom = edited.ItemId || edited.VideoPath;
+                get('kkMore').open = !!(get('kkGenres').value || edited.MinYear || edited.MaxYear || edited.MinCommunityRating || custom || !edited.Enabled);
+                fillVideos([]);
+                show(get('kkEditor'), true);
+                get('kkEditor').scrollIntoView({ block: 'nearest' });
+                get('kkName').focus();
+
+                var current = edited;
+                ApiClient.getJSON(ApiClient.getUrl('Keskonsregarde/triggers')).then(function (videos) {
+                    if (edited === current) { fillVideos(videos); }
+                }, function () { /* The default choice is enough. */ });
+            }
+
+            /** "keep" leaves the saved video as it is, even when it is no longer in the library. */
+            function fillVideos(videos) {
+                var select = get('kkVideo');
+                var chosen = select.options.length && videos.length ? select.value : null;
+                var match = videos.filter(function (v) { return v.Id === edited.ItemId || (edited.VideoPath && v.Path === edited.VideoPath); })[0];
+                select.textContent = '';
+                select.add(new Option(t('ownVideo'), ''));
+                if (edited.ItemId || edited.VideoPath) { select.add(new Option(match ? match.Name : t('currentVideo'), 'keep')); }
+                videos.forEach(function (v) { if (v !== match) { select.add(new Option(v.Name, v.Id)); } });
+                select.value = chosen !== null ? chosen : (edited.ItemId || edited.VideoPath ? 'keep' : '');
+            }
+
+            function closeEditor() {
+                edited = null;
+                show(get('kkEditor'), false);
+            }
+
+            function number(id) { var v = parseFloat(get(id).value); return isNaN(v) ? null : v; }
+
+            function saveEditor(event) {
+                event.preventDefault();
+                var video = get('kkVideo').value;
+                var saved = {
+                    Id: edited.Id,
+                    Name: get('kkName').value.trim(),
+                    Enabled: get('kkEnabled').checked,
+                    ItemId: video === 'keep' ? edited.ItemId : video,
+                    VideoPath: video === 'keep' ? edited.VideoPath : '',
+                    Mood: get('kkMood').value,
+                    Duration: get('kkDuration').value,
+                    WatchStatus: get('kkStatus').value,
+                    Genres: get('kkGenres').value.split(',').map(function (g) { return g.trim(); }).filter(Boolean),
+                    MinYear: number('kkMinYear'),
+                    MaxYear: number('kkMaxYear'),
+                    MinCommunityRating: number('kkRating')
+                };
+                update(function (c) {
+                    var index = c.Profiles.findIndex(function (x) { return x.Id === saved.Id; });
+                    if (index < 0) { c.Profiles.push(saved); } else { c.Profiles[index] = saved; }
+                }).then(function (done) { if (done) { closeEditor(); } });
+            }
+
+            /* ---------- settings ---------- */
+            var CHECKS = ['EnableWebButton', 'ShowTvMessage'];
+            var TEXTS = ['TvMessageTemplate', 'NoMatchMessage'];
+            var NUMBERS = ['PlayDelayMs', 'CooldownSeconds'];
+
+            function load() {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (saved) {
+                    config = saved;
+                    config.Profiles = config.Profiles || [];
+                    CHECKS.forEach(function (k) { get(k).checked = config[k]; });
+                    TEXTS.concat(NUMBERS).forEach(function (k) { get(k).value = config[k] === undefined || config[k] === null ? '' : config[k]; });
+                    render();
+                }).catch(function () { toast(t('failed')); }).finally(function () { Dashboard.hideLoadingMsg(); });
+            }
+
+            get('kkAdd').addEventListener('click', function () { openEditor(null); });
+            get('kkCancel').addEventListener('click', closeEditor);
+            get('kkEditor').addEventListener('submit', saveEditor);
+            get('kkTv').addEventListener('change', function () {
+                var on = this.checked;
+                update(function (c) { c.EnableTriggers = on; });
+            });
+            get('kkSettings').addEventListener('submit', function (event) {
+                event.preventDefault();
+                update(function (c) {
+                    CHECKS.forEach(function (k) { c[k] = get(k).checked; });
+                    TEXTS.forEach(function (k) { c[k] = get(k).value.trim(); });
+                    NUMBERS.forEach(function (k) { c[k] = parseInt(get(k).value, 10); });
+                });
+            });
+
+            root.addEventListener('pageshow', function () {
+                translate();
+                closeEditor();
+                load();
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>
