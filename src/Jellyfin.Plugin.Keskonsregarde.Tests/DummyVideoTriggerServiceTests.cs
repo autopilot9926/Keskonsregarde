@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Keskonsregarde.Core;
+using Jellyfin.Plugin.Keskonsregarde.Infrastructure;
 using Jellyfin.Plugin.Keskonsregarde.Security;
 using Jellyfin.Plugin.Keskonsregarde.Services;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -27,10 +28,21 @@ public sealed class DummyVideoTriggerServiceTests : IDisposable
         Criteria = new SelectionCriteria { Duration = DurationFilter.Medium }
     };
 
-    private readonly PlaybackStarted _playback = new("tv", Guid.NewGuid(), _videoId, "/media/dummies/quick.mp4", true);
+    private readonly PlaybackStarted _playback = new("tv", Guid.NewGuid(), _videoId, "/media/dummies/quick.mp4", "Jellyfin Web");
     private readonly ISessionController _sessions = Substitute.For<ISessionController>();
     private readonly FakeTimeProvider _clock = new();
     private readonly CancellationTokenSource _cancellation = new();
+
+    // What the device plays: the video, until something stops or replaces it.
+    private Guid? _nowPlaying = _videoId;
+
+    public DummyVideoTriggerServiceTests()
+    {
+        _sessions.GetNowPlayingItemId(Arg.Any<string>()).Returns(_ => _nowPlaying);
+        _sessions.FindControllable(Arg.Any<string>()).Returns(call => call.Arg<string>());
+        _sessions.StopAsync(default!, default).ReturnsForAnyArgs(_ => { _nowPlaying = null; return Task.CompletedTask; });
+        _sessions.PlayNowAsync(default!, default, default).ReturnsForAnyArgs(call => { _nowPlaying = call.Arg<Guid>(); return Task.CompletedTask; });
+    }
 
     public void Dispose() => _cancellation.Dispose();
 
@@ -66,13 +78,16 @@ public sealed class DummyVideoTriggerServiceTests : IDisposable
         using var service = Service(settings);
 
         await Run(service, _playback);
+        _nowPlaying = _videoId;
         await Run(service, _playback);
         await _sessions.ReceivedWithAnyArgs(1).PlayNowAsync(default!, default, default);
 
+        _nowPlaying = _videoId;
         await Run(service, _playback with { SessionId = "other tv" });
         await _sessions.ReceivedWithAnyArgs(2).PlayNowAsync(default!, default, default);
 
         _clock.Advance(TimeSpan.FromSeconds(3));
+        _nowPlaying = _videoId;
         await Run(service, _playback);
         await _sessions.ReceivedWithAnyArgs(3).PlayNowAsync(default!, default, default);
     }
@@ -104,9 +119,10 @@ public sealed class DummyVideoTriggerServiceTests : IDisposable
     [Fact]
     public async Task Ignores_sessions_without_user_or_remote_control()
     {
+        _sessions.FindControllable("deaf").Returns((string?)null);
         using var service = Service(Settings(_profile));
         await Run(service, _playback with { UserId = Guid.Empty });
-        await Run(service, _playback with { SupportsRemoteControl = false });
+        await Run(service, _playback with { SessionId = "deaf" });
         await AssertNothingPlayed();
     }
 
@@ -124,7 +140,7 @@ public sealed class DummyVideoTriggerServiceTests : IDisposable
     [Fact]
     public async Task Does_not_interrupt_something_else_started_meanwhile()
     {
-        _sessions.GetNowPlayingItemId("tv").Returns(Guid.NewGuid());
+        _nowPlaying = Guid.NewGuid();
 
         using var service = Service(Settings(_profile));
         await Run(service, _playback);
@@ -162,6 +178,100 @@ public sealed class DummyVideoTriggerServiceTests : IDisposable
         await Run(service, _playback);
     }
 
+    [Theory]
+    [InlineData("Jellyfin Android TV")]
+    [InlineData("Jellyfin Android")]
+    public async Task Android_apps_close_the_video_before_they_get_the_movie(string client)
+    {
+        var app = new AndroidPlayer();
+        app.Attach(_sessions, _clock);
+
+        using var service = Service(Settings(_profile));
+        await Run(service, _playback with { Client = client });
+
+        Assert.Equal(_movie.Id, app.Playing);
+        Assert.Equal(1, app.Openings);
+    }
+
+    [Fact]
+    public async Task The_simulated_android_player_has_the_defect_of_the_real_one()
+    {
+        var app = new AndroidPlayer();
+        app.Attach(_sessions, _clock);
+
+        await _sessions.PlayNowAsync("tv", _movie.Id, CancellationToken.None);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Null(app.Playing);
+    }
+
+    [Fact]
+    public async Task Commands_go_to_the_session_that_listens()
+    {
+        _sessions.FindControllable("player").Returns("interface");
+
+        using var service = Service(Settings(_profile));
+        await Run(service, _playback with { SessionId = "player", Client = "Jellyfin Android" });
+
+        await _sessions.Received(1).StopAsync("interface", Arg.Any<CancellationToken>());
+        await _sessions.Received(1).ShowMessageAsync("interface", "Alien (1979)", Arg.Any<CancellationToken>());
+        await _sessions.Received(1).PlayNowAsync("interface", _movie.Id, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Other_apps_are_not_stopped_when_they_obey()
+    {
+        using var service = Service(Settings(_profile));
+        await Run(service, _playback);
+
+        await _sessions.DidNotReceiveWithAnyArgs().StopAsync(default!, default);
+        await _sessions.ReceivedWithAnyArgs(1).PlayNowAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task An_unknown_app_that_keeps_playing_the_video_is_stopped_then_gets_the_movie_again()
+    {
+        var stopped = false;
+        _sessions.StopAsync(default!, default).ReturnsForAnyArgs(_ => { stopped = true; _nowPlaying = null; return Task.CompletedTask; });
+        _sessions.PlayNowAsync(default!, default, default).ReturnsForAnyArgs(call =>
+        {
+            _nowPlaying = stopped ? call.Arg<Guid>() : _nowPlaying;
+            return Task.CompletedTask;
+        });
+        _nowPlaying = _videoId;
+        stopped = false;
+
+        using var service = Service(Settings(_profile));
+        await Run(service, _playback with { Client = "Some app" });
+
+        Assert.Equal(_movie.Id, _nowPlaying);
+        await _sessions.ReceivedWithAnyArgs(2).PlayNowAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task A_device_that_does_not_confirm_the_stop_still_gets_the_movie()
+    {
+        _sessions.StopAsync(default!, default).ReturnsForAnyArgs(Task.CompletedTask);
+
+        using var service = Service(Settings(_profile));
+        await Run(service, _playback with { Client = "Jellyfin Android TV" });
+
+        await _sessions.ReceivedWithAnyArgs(1).PlayNowAsync(default!, default, default);
+    }
+
+    [Theory]
+    [InlineData("0123456789abcdef", "0123456789abcdef", true)]
+    [InlineData("0123456789abcdef", "0123456789abcdef6e1f3a52-0000-0000-0000-000000000000", true)]
+    [InlineData("0123456789abcdef", "fedcba9876543210", false)]
+    [InlineData("", "0123456789abcdef", false)]
+    [InlineData("01", "0123456789abcdef", false)]
+    [InlineData(null, null, false)]
+    public void Recognizes_the_two_identifiers_of_one_android_device(string? left, string? right, bool same)
+    {
+        Assert.Equal(same, JellyfinSessionController.IsSameDevice(left, right));
+        Assert.Equal(same, JellyfinSessionController.IsSameDevice(right, left));
+    }
+
     [Fact]
     public async Task Stopping_unsubscribes_and_cancels_the_pending_draw()
     {
@@ -189,13 +299,50 @@ public sealed class DummyVideoTriggerServiceTests : IDisposable
     private async Task Run(DummyVideoTriggerService service, PlaybackStarted playback)
     {
         var task = service.HandleAsync(playback, _cancellation.Token);
-        if (!task.IsCompleted)
+        for (var i = 0; i < 400 && !task.IsCompleted; i++)
         {
-            _clock.Advance(TimeSpan.FromMilliseconds(1500));
+            _clock.Advance(TimeSpan.FromMilliseconds(50));
+            await Task.WhenAny(task, Task.Delay(1));
         }
 
         await task;
     }
 
     private Task AssertNothingPlayed() => _sessions.DidNotReceiveWithAnyArgs().PlayNowAsync(default!, default, default);
+
+    /// <summary>
+    /// Behaves like the player of the Android apps: a movie received while another player is open is shown at once,
+    /// then the old player finishes closing and takes the new one with it.
+    /// </summary>
+    private sealed class AndroidPlayer
+    {
+        private static readonly TimeSpan _closing = TimeSpan.FromMilliseconds(400);
+        private TimeProvider _clock = TimeProvider.System;
+        private bool _open = true;
+
+        public Guid? Playing { get; private set; } = _videoId;
+
+        public int Openings { get; private set; }
+
+        public void Attach(ISessionController sessions, TimeProvider clock)
+        {
+            _clock = clock;
+            sessions.GetNowPlayingItemId(Arg.Any<string>()).Returns(_ => Playing);
+            sessions.StopAsync(default!, default).ReturnsForAnyArgs(_ => { Playing = null; CloseLater(); return Task.CompletedTask; });
+            sessions.PlayNowAsync(default!, default, default).ReturnsForAnyArgs(call =>
+            {
+                if (_open)
+                {
+                    CloseLater();
+                }
+
+                _open = true;
+                Openings++;
+                Playing = call.Arg<Guid>();
+                return Task.CompletedTask;
+            });
+        }
+
+        private void CloseLater() => _ = _clock.CreateTimer(_ => { _open = false; Playing = null; }, null, _closing, Timeout.InfiniteTimeSpan);
+    }
 }

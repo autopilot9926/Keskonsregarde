@@ -45,6 +45,17 @@ public interface ISessionController
     /// <returns>The item identifier, or null when idle or unknown.</returns>
     Guid? GetNowPlayingItemId(string sessionId);
 
+    /// <summary>Finds the session that receives the commands for a device.</summary>
+    /// <param name="sessionId">The session that plays.</param>
+    /// <returns>This session, or another one of the same user in the same app on the same device; null when there is none.</returns>
+    string? FindControllable(string sessionId);
+
+    /// <summary>Asks a device to stop what it is playing.</summary>
+    /// <param name="sessionId">The session.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>A task.</returns>
+    Task StopAsync(string sessionId, CancellationToken cancellationToken);
+
     /// <summary>Asks a device to play an item immediately.</summary>
     /// <param name="sessionId">The session.</param>
     /// <param name="itemId">The item.</param>
@@ -65,13 +76,13 @@ public interface ISessionController
 /// <param name="UserId">The user who owns the session.</param>
 /// <param name="ItemId">The item being played.</param>
 /// <param name="ItemPath">The path of the item.</param>
-/// <param name="SupportsRemoteControl">Whether the device accepts remote commands.</param>
+/// <param name="Client">The name of the app.</param>
 public sealed record PlaybackStarted(
     string SessionId,
     Guid UserId,
     Guid ItemId,
     string? ItemPath,
-    bool SupportsRemoteControl);
+    string? Client);
 
 /// <summary>Gives access to the current settings.</summary>
 public interface ISettingsProvider

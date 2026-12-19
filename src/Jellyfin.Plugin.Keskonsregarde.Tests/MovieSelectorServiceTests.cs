@@ -231,13 +231,13 @@ public class MovieSelectorServiceTests
     }
 
     [Fact]
-    public void A_horror_comedy_is_not_the_first_choice_to_unwind()
+    public void A_horror_comedy_is_not_made_to_unwind()
     {
         var selector = Selector(Movie("Mixed", genres: ["Comedy", "Horror"]), Movie("Pure", genres: "Comedy"));
         var result = selector.Draw(_user, new() { Mood = Mood.Unwind }, 2);
 
         Assert.Equal(["Pure", "Mixed"], result.Select(movie => movie.Name));
-        Assert.All(result, movie => Assert.Empty(movie.Differences));
+        Assert.Equal([Difference.Genres], result[1].Differences);
     }
 
     [Theory]

@@ -5,6 +5,7 @@ using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.Keskonsregarde.Core;
 using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Library;
@@ -116,6 +117,8 @@ public sealed class JellyfinMediaRepository : IMediaRepository
         Year = item.ProductionYear,
         Runtime = item.RunTimeTicks is { } ticks ? TimeSpan.FromTicks(ticks) : null,
         Genres = item.Genres ?? [],
+        Is4K = item.Width >= 3800,
+        Saga = (item as Movie)?.CollectionName,
         CommunityRating = item.CommunityRating is { } rating ? Math.Round(rating, 1) : null,
         Overview = item.Overview,
         HasPoster = item.HasImage(ImageType.Primary, 0),

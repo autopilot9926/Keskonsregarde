@@ -9,7 +9,7 @@ namespace Jellyfin.Plugin.Keskonsregarde.Services;
 
 /// <summary>
 /// Selection engine shared by the Web quiz and the trigger videos.
-/// Movies that match everything are drawn at random. When there are not enough of them, the closest ones
+/// Movies that match everything are drawn at random, and the more appealing one is, the more often it comes out. When there are not enough of them, the closest ones
 /// complete the draw, so the result is empty only when the user has access to no movie at all.
 /// </summary>
 public sealed class MovieSelectorService : IMovieSelector
@@ -19,6 +19,9 @@ public sealed class MovieSelectorService : IMovieSelector
 
     // Draws vary even among the movies that only come close.
     private const double Jitter = 8;
+
+    // The most appealing movie is drawn about 400 times more often than the least appealing one.
+    private const double Contrast = 6;
 
     private readonly IMediaRepository _repository;
     private readonly ISuggestionHistory _history;
@@ -63,16 +66,27 @@ public sealed class MovieSelectorService : IMovieSelector
         return picked;
     }
 
-    private static List<MovieCandidate> Pick(IEnumerable<(MovieCandidate Movie, double Score)> ranked, int count)
-        => [.. ranked
+    private static List<MovieCandidate> Pick(IEnumerable<(MovieCandidate Movie, double Score, double Luck)> ranked, int count)
+    {
+        var movies = ranked
             .OrderBy(entry => entry.Score)
-            .ThenBy(_ => RandomNumberGenerator.GetInt32(int.MaxValue))
-            .Select(entry => entry.Movie)
-            .DistinctBy(movie => movie.Id)
+            .ThenByDescending(entry => entry.Luck)
+            .DistinctBy(entry => entry.Movie.Id)
 
             // The same movie may be in two libraries, in HD and in 4K for example.
-            .DistinctBy(movie => (movie.Name.ToUpperInvariant(), movie.Year))
-            .Take(count)];
+            .DistinctBy(entry => (entry.Movie.Name.ToUpperInvariant(), entry.Movie.Year))
+            .ToList();
+
+        // Three episodes of one saga are not three suggestions, unless there is nothing else as good.
+        var varied = movies
+            .Where(entry => entry.Score == 0)
+            .DistinctBy(entry => string.IsNullOrEmpty(entry.Movie.Saga) ? entry.Movie.Id.ToString() : entry.Movie.Saga);
+        return [.. varied.Concat(movies).Select(entry => entry.Movie).DistinctBy(movie => movie.Id).Take(count)];
+    }
+
+    // Weighted draw without replacement: the highest values win (Efraimidis and Spirakis).
+    private static double DrawLuck(double appeal)
+        => Math.Log((RandomNumberGenerator.GetInt32(int.MaxValue) + 1d) / int.MaxValue) / Math.Exp(Contrast * appeal);
 
     // When the watch status matters, each half is asked separately: this is how it is known for each movie.
     private IEnumerable<MovieCandidate> GetEveryMovie(Guid userId, WatchStatus wanted)
@@ -80,7 +94,7 @@ public sealed class MovieSelectorService : IMovieSelector
             ? _repository.GetMovies(userId, WatchStatus.Any, null)
             : _repository.GetMovies(userId, WatchStatus.Unwatched, null).Concat(_repository.GetMovies(userId, WatchStatus.Watched, null));
 
-    private List<(MovieCandidate Movie, double Score)> Rank(
+    private List<(MovieCandidate Movie, double Score, double Luck)> Rank(
         IEnumerable<MovieCandidate> movies, CriteriaMatcher matcher, IReadOnlyList<Guid> recent)
     {
         // Disabled profiles count too: their videos are still not movies.
@@ -91,15 +105,15 @@ public sealed class MovieSelectorService : IMovieSelector
             .Where(movie => !triggers.Any(trigger => trigger.Matches(movie.Id, movie.Path)))
             .Select(movie =>
             {
-                var (distance, differences) = matcher.Compare(movie);
-                var score = differences.Count > 0 ? distance + (RandomNumberGenerator.GetInt32(1000) * Jitter / 1000) : distance;
+                var (distance, appeal, differences) = matcher.Compare(movie);
+                var score = differences.Count > 0 ? distance + (Jitter * (1 - appeal) * RandomNumberGenerator.GetInt32(1000) / 1000) : distance;
                 if (ages.TryGetValue(movie.Id, out var age))
                 {
                     // Oldest suggestions first.
                     score += RepeatPenalty + age;
                 }
 
-                return (movie with { Differences = differences }, score);
+                return (movie with { Differences = differences }, score, DrawLuck(appeal));
             })];
     }
 }

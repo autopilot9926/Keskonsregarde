@@ -60,9 +60,9 @@ Click **What to watch?** and answer the three questions. Then click **Watch**, *
 ### On TV and in other apps
 
 1. Open **Dashboard → Keskonsregarde** and tick **Also use it on TV and in other apps**.
-2. On the TV, open the new **Keskonsregarde** library and play a video, for example **Thrills**. After a moment, a random movie replaces it.
+2. On the TV, open the new **Keskonsregarde** library and play a video, for example **Thrills**. After a few seconds, the video closes and a random movie starts.
 
-The app must accept remote control from Jellyfin, as the official Android TV app does. If you restrict users to certain libraries, give them access to this one too.
+The app must accept remote control from Jellyfin, as the official Android TV app does. If you restrict users to certain libraries, give them access to this one too. If nothing starts, the server log says why: look for `Trigger`.
 
 ## Settings
 
@@ -79,18 +79,19 @@ Everything is in **Dashboard → Keskonsregarde**. Each draw has a name, a mood,
 
 ## How movies are chosen
 
-1. Movies that meet all your criteria are drawn at random.
-2. If there are fewer than three, the closest ones are added: a movie ten minutes too long comes before a movie of another mood. The mood counts most, then the watched status, the running time, the rating and the period.
-3. The last five suggestions only come back when nothing close enough is left.
+1. Each movie gets a score for the mood from **all** its genres, not just one. Fantasy alone does not make a spectacle: *The Lord of the Rings* qualifies, *Snow White* does not. For **Spectacle**, recent movies and 4K files also score higher.
+2. Movies that suit the mood and meet your other criteria are drawn at random. The better the fit and the rating, the more often a movie comes out. Movies of one saga do not take all the places.
+3. If there are fewer than three, the closest ones are added: a movie ten minutes too long comes before a movie of another mood. The mood counts most, then the watched status, the running time, the rating and the period.
+4. The last five suggestions only come back when nothing close enough is left.
 
 Moods rely on your movies' genres. English, French, German, Spanish, Italian, Portuguese and Dutch names are recognized:
 
-| Mood | Genres |
-|---|---|
-| Unwind | Comedy, animation, adventure |
-| Thrills | Horror, thriller |
-| Spectacle | Science fiction, fantasy, action |
-| Food for thought | Drama, mystery, documentary |
+| Mood | Looks for | Avoids |
+|---|---|---|
+| Unwind | Comedy, animation, family, adventure | Horror, war, thriller, drama |
+| Thrills | Horror, thriller, then mystery and crime | Family, animation, comedy |
+| Spectacle | Science fiction, action, fantasy, adventure | Family, animation, comedy, romance, very old movies |
+| Food for thought | Documentary, drama, mystery, history | Horror, family, action |
 
 ## Security
 

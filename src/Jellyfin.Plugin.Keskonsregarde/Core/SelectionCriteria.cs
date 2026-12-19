@@ -34,7 +34,7 @@ public enum DurationFilter
 
 #pragma warning restore CA1720
 
-/// <summary>Moods, each mapped to a set of genres by <see cref="MoodCatalog"/>.</summary>
+/// <summary>Moods, each scored from the genres by <see cref="MoodCatalog"/>.</summary>
 public enum Mood
 {
     /// <summary>No preference.</summary>
@@ -46,7 +46,7 @@ public enum Mood
     /// <summary>"Frisson": horror, thriller.</summary>
     Thrill = 2,
 
-    /// <summary>"Claque visuelle": science fiction, fantasy, action.</summary>
+    /// <summary>"Claque visuelle": science fiction, action, fantasy.</summary>
     Spectacle = 3,
 
     /// <summary>"Réfléchir": drama, mystery, documentary.</summary>

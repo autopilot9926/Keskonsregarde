@@ -60,9 +60,9 @@ Cliquez sur **Keskonsregarde ?** et répondez aux trois questions. Cliquez ensui
 ### Sur la TV et les autres applications
 
 1. Ouvrez **Tableau de bord → Keskonsregarde** et cochez **Utiliser aussi sur la TV et les autres applications**.
-2. Sur la TV, ouvrez la nouvelle médiathèque **Keskonsregarde** et lancez une vidéo, par exemple **Frisson**. Après un instant, un film au hasard la remplace.
+2. Sur la TV, ouvrez la nouvelle médiathèque **Keskonsregarde** et lancez une vidéo, par exemple **Frisson**. Après quelques secondes, la vidéo se ferme et un film au hasard démarre.
 
-L'application doit accepter le contrôle à distance de Jellyfin, comme l'application Android TV officielle. Si vous limitez les médiathèques de certains utilisateurs, donnez-leur aussi accès à celle-ci.
+L'application doit accepter le contrôle à distance de Jellyfin, comme l'application Android TV officielle. Si vous limitez les médiathèques de certains utilisateurs, donnez-leur aussi accès à celle-ci. Si rien ne démarre, le journal du serveur dit pourquoi : cherchez `Trigger`.
 
 ## Réglages
 
@@ -79,18 +79,19 @@ Tout se trouve dans **Tableau de bord → Keskonsregarde**. Chaque tirage a un n
 
 ## Comment les films sont choisis
 
-1. Les films qui respectent tous vos critères sont tirés au hasard.
-2. S'il y en a moins de trois, les plus proches complètent : un film dix minutes trop long passe avant un film d'une autre ambiance. L'ambiance compte le plus, puis le statut de visionnage, la durée, la note et l'époque.
-3. Les cinq dernières suggestions ne reviennent que s'il ne reste rien d'assez proche.
+1. Chaque film reçoit une note pour l'ambiance d'après **tous** ses genres, et pas un seul. Le fantastique ne suffit pas à faire une claque visuelle : *Le Seigneur des anneaux* convient, *Blanche-Neige* non. Pour **Claque visuelle**, les films récents et les fichiers 4K sont aussi mieux notés.
+2. Les films qui conviennent à l'ambiance et à vos autres critères sont tirés au hasard. Plus un film convient et plus il est bien noté, plus il sort souvent. Les films d'une même saga ne prennent pas toutes les places.
+3. S'il y en a moins de trois, les plus proches complètent : un film dix minutes trop long passe avant un film d'une autre ambiance. L'ambiance compte le plus, puis le statut de visionnage, la durée, la note et l'époque.
+4. Les cinq dernières suggestions ne reviennent que s'il ne reste rien d'assez proche.
 
 Les ambiances s'appuient sur les genres de vos films. Les noms français, anglais, allemands, espagnols, italiens, portugais et néerlandais sont reconnus :
 
-| Ambiance | Genres |
-|---|---|
-| Se vider la tête | Comédie, animation, aventure |
-| Frisson | Horreur, thriller |
-| Claque visuelle | Science-fiction, fantastique, action |
-| Réfléchir | Drame, mystère, documentaire |
+| Ambiance | Recherche | Évite |
+|---|---|---|
+| Se vider la tête | Comédie, animation, familial, aventure | Horreur, guerre, thriller, drame |
+| Frisson | Horreur, thriller, puis mystère et policier | Familial, animation, comédie |
+| Claque visuelle | Science-fiction, action, fantastique, aventure | Familial, animation, comédie, romance, films très anciens |
+| Réfléchir | Documentaire, drame, mystère, histoire | Horreur, familial, action |
 
 ## Sécurité
 

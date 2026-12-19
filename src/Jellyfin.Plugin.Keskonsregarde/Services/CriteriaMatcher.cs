@@ -11,17 +11,16 @@ namespace Jellyfin.Plugin.Keskonsregarde.Services;
 /// </summary>
 public sealed class CriteriaMatcher
 {
-    private const double WrongGenre = 60;
+    private const double AlmostRightGenre = 20;
+    private const double WrongGenre = 65;
     private const double NoGenre = 45;
     private const double WrongWatchStatus = 45;
-    private const double LessTypicalGenre = 4;
 
     private static readonly TimeSpan _shortLimit = TimeSpan.FromMinutes(95);
     private static readonly TimeSpan _longLimit = TimeSpan.FromMinutes(130);
 
     private readonly SelectionCriteria _criteria;
-    private readonly IReadOnlySet<string> _accepted;
-    private readonly IReadOnlySet<string> _unexpected;
+    private readonly HashSet<string> _chosenGenres;
 
     /// <summary>Initializes a new instance of the <see cref="CriteriaMatcher"/> class.</summary>
     /// <param name="criteria">What was asked.</param>
@@ -29,28 +28,27 @@ public sealed class CriteriaMatcher
     {
         ArgumentNullException.ThrowIfNull(criteria);
         _criteria = criteria;
-        _accepted = MoodCatalog.GetAcceptedGenres(criteria);
-        _unexpected = MoodCatalog.GetUnexpectedGenres(criteria);
+        _chosenGenres = [.. criteria.Genres.SelectMany(MoodCatalog.Split)];
     }
 
     /// <summary>Compares a movie with the criteria.</summary>
     /// <param name="movie">The movie.</param>
-    /// <returns>The distance, and the criteria that are not met.</returns>
-    public (double Distance, IReadOnlyList<Difference> Differences) Compare(MovieCandidate movie)
+    /// <returns>The distance, how appealing the movie is (0 to 1), and the criteria that are not met.</returns>
+    public (double Distance, double Appeal, IReadOnlyList<Difference> Differences) Compare(MovieCandidate movie)
     {
         ArgumentNullException.ThrowIfNull(movie);
 
+        var fit = GetFit(movie);
         var distance = 0d;
         var differences = new List<Difference>();
 
-        Add(Difference.Genres, GenreDistance(movie.Genres, out var lessTypical));
+        Add(Difference.Genres, GenreDistance(fit));
         Add(Difference.WatchStatus, WatchStatusDistance(movie.IsPlayed));
         Add(Difference.Duration, DurationDistance(movie.Runtime));
         Add(Difference.Rating, RatingDistance(movie.CommunityRating));
         Add(Difference.Period, PeriodDistance(movie.Year));
 
-        // Still a match: it only comes after the others.
-        return (lessTypical ? distance + LessTypicalGenre : distance, differences);
+        return (distance, ((fit ?? 0) + Quality(movie.CommunityRating)) / 2, differences);
 
         void Add(Difference difference, double value)
         {
@@ -62,28 +60,32 @@ public sealed class CriteriaMatcher
         }
     }
 
-    private double GenreDistance(IReadOnlyList<string> genres, out bool lessTypical)
+    // Below 5 nothing is worth recommending, and above 8.5 everything is.
+    private static double Quality(double? rating) => rating is { } value ? Math.Clamp((value - 5) / 3.5, 0, 1) : 0.3;
+
+    private static double GenreDistance(double? fit) => fit switch
     {
-        lessTypical = false;
-        if (_accepted.Count == 0)
+        null => NoGenre,
+        >= MoodCatalog.GoodFit => 0,
+        _ => WrongGenre - ((WrongGenre - AlmostRightGenre) * fit.Value / MoodCatalog.GoodFit)
+    };
+
+    private double? GetFit(MovieCandidate movie)
+    {
+        if (_chosenGenres.Count == 0)
         {
-            return 0;
+            return MoodCatalog.GetFit(_criteria.Mood, movie);
         }
 
-        var names = genres.SelectMany(MoodCatalog.Split).ToList();
+        var names = movie.Genres.SelectMany(MoodCatalog.Split).ToHashSet(StringComparer.Ordinal);
         if (names.Count == 0)
         {
-            return NoGenre;
+            return null;
         }
 
-        if (!names.Any(_accepted.Contains))
-        {
-            return WrongGenre;
-        }
-
-        // A horror comedy is a comedy, but not the first choice to unwind.
-        lessTypical = names.Any(_unexpected.Contains);
-        return 0;
+        // One of the chosen genres is enough; several are even better.
+        var found = _chosenGenres.Count(names.Contains);
+        return found == 0 ? 0 : MoodCatalog.GoodFit + ((1 - MoodCatalog.GoodFit) * found / _chosenGenres.Count);
     }
 
     private double WatchStatusDistance(bool? isPlayed) => _criteria.WatchStatus switch

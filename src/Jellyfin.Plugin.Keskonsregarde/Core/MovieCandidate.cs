@@ -24,6 +24,12 @@ public sealed record MovieCandidate
     /// <summary>Gets the genres.</summary>
     public IReadOnlyList<string> Genres { get; init; } = [];
 
+    /// <summary>Gets a value indicating whether the file is in 4K.</summary>
+    public bool Is4K { get; init; }
+
+    /// <summary>Gets the name of the saga the movie belongs to.</summary>
+    public string? Saga { get; init; }
+
     /// <summary>Gets the community rating.</summary>
     public double? CommunityRating { get; init; }
 

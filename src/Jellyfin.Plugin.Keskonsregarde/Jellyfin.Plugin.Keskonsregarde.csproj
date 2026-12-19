@@ -7,9 +7,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Jellyfin.Plugin.Keskonsregarde</RootNamespace>
     <AssemblyName>Jellyfin.Plugin.Keskonsregarde</AssemblyName>
-    <Version>1.0.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.1.0.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <Authors>Keskonsregarde contributors</Authors>
     <Company>Keskonsregarde</Company>
     <Product>Keskonsregarde</Product>
