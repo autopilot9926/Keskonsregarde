@@ -64,6 +64,8 @@ Cliquez sur **Keskonsregarde ?** et répondez aux trois questions. Cliquez ensui
 
 L'application doit accepter le contrôle à distance de Jellyfin, comme l'application Android TV officielle. Si vous limitez les médiathèques de certains utilisateurs, donnez-leur aussi accès à celle-ci. Si rien ne démarre, le journal du serveur dit pourquoi : cherchez `Trigger`.
 
+Si l'application a perdu sa connexion au serveur, la vidéo continue jusqu'à son retour, pendant deux minutes au plus, puis le film démarre. Fermer la vidéo annule le tirage.
+
 ## Réglages
 
 Tout se trouve dans **Tableau de bord → Keskonsregarde**. Chaque tirage a un nom, une ambiance, une durée et un statut de visionnage, et en option des genres, des années, une note minimale ou une vidéo à vous. L'icône de lecture essaie un tirage sans rien lancer.

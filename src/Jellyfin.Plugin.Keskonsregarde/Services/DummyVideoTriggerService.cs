@@ -23,6 +23,15 @@ public sealed partial class DummyVideoTriggerService : IHostedService, IDisposab
     // After this time, a device that still plays the video has ignored the movie.
     private static readonly TimeSpan _ignoredAfter = TimeSpan.FromSeconds(6);
 
+    private const int MaxResends = 3;
+
+    // How long a device that lost its connection to the server may take to come back: the length of the video.
+    private static readonly TimeSpan _connectionTimeout = TimeSpan.FromMinutes(2);
+
+    // Jellyfin forgets what a device plays when its connection drops, until the app reports its progress again.
+    private static readonly TimeSpan _idleTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan _reconnectTimeout = TimeSpan.FromSeconds(15);
+
     private readonly ISessionController _sessions;
     private readonly IMediaRepository _repository;
     private readonly IMovieSelector _selector;
@@ -33,6 +42,7 @@ public sealed partial class DummyVideoTriggerService : IHostedService, IDisposab
 
     private readonly CancellationTokenSource _stopping = new();
     private readonly ConcurrentDictionary<Task, byte> _running = new();
+    private readonly ConcurrentDictionary<string, byte> _pending = new(StringComparer.Ordinal);
     private IDisposable? _subscription;
 
     /// <summary>Initializes a new instance of the <see cref="DummyVideoTriggerService"/> class.</summary>
@@ -113,13 +123,27 @@ public sealed partial class DummyVideoTriggerService : IHostedService, IDisposab
                 return;
             }
 
-            if (!_cooldown.TryEnter(playback.SessionId, settings.Cooldown))
+            // Some apps report two starts for one video, and a user may start it again while the first draw waits.
+            if (!_pending.TryAdd(playback.SessionId, 0))
             {
-                LogCooldown(profile.Name);
+                LogPending(profile.Name);
                 return;
             }
 
-            await PlayRandomMovieAsync(playback, profile, settings, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (!_cooldown.TryEnter(playback.SessionId, settings.Cooldown))
+                {
+                    LogCooldown(profile.Name);
+                    return;
+                }
+
+                await PlayRandomMovieAsync(playback, profile, settings, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _pending.TryRemove(playback.SessionId, out _);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -169,15 +193,10 @@ public sealed partial class DummyVideoTriggerService : IHostedService, IDisposab
         // Many players ignore commands received while they are still opening the first video.
         await Task.Delay(settings.PlayDelay, _clock, cancellationToken).ConfigureAwait(false);
 
-        if (HasMovedOn(playback))
+        if (await WaitForConnectionAsync(playback, profile.Name, cancellationToken).ConfigureAwait(false) is not { } target)
         {
-            LogPlaybackChanged(profile.Name);
-            return;
-        }
-
-        if (_sessions.FindControllable(playback.SessionId) is not { } target)
-        {
-            LogNotControllable(profile.Name, playback.Client);
+            // Nothing was drawn: the next start must not have to wait.
+            _cooldown.Release(playback.SessionId);
             return;
         }
 
@@ -196,11 +215,15 @@ public sealed partial class DummyVideoTriggerService : IHostedService, IDisposab
         }
 
         // The Android apps open the player of the movie before they close the one of the video, and that closes both.
-        var stopFirst = playback.Client?.Contains("Android", StringComparison.OrdinalIgnoreCase) == true;
-        if (stopFirst && !await StopVideoAsync(playback, target, cancellationToken).ConfigureAwait(false))
+        if (playback.Client?.Contains("Android", StringComparison.OrdinalIgnoreCase) == true)
         {
-            LogPlaybackChanged(profile.Name);
-            return;
+            if (!await StopVideoAsync(playback, target, cancellationToken).ConfigureAwait(false))
+            {
+                LogPlaybackChanged(profile.Name);
+                return;
+            }
+
+            target = await ReconnectAsync(playback, target, cancellationToken).ConfigureAwait(false);
         }
 
         if (settings.ShowMessage)
@@ -211,23 +234,89 @@ public sealed partial class DummyVideoTriggerService : IHostedService, IDisposab
         await _sessions.PlayNowAsync(target, movie.Id, cancellationToken).ConfigureAwait(false);
         LogPlayed(profile.Name, movie.Id, playback.Client);
 
-        // Any other app that keeps playing the video gets the same treatment as the Android ones.
-        if (!stopFirst
-            && !await WaitForEndAsync(playback, _ignoredAfter, cancellationToken).ConfigureAwait(false)
-            && await StopVideoAsync(playback, target, cancellationToken).ConfigureAwait(false))
+        // The video still plays: the app ignored the movie, or its connection was dead without the server knowing.
+        for (var i = 0; i < MaxResends && !await WaitForEndAsync(playback, _ignoredAfter, cancellationToken).ConfigureAwait(false); i++)
         {
+            target = await ReconnectAsync(playback, target, cancellationToken).ConfigureAwait(false);
+            if (!await StopVideoAsync(playback, target, cancellationToken).ConfigureAwait(false))
+            {
+                return;
+            }
+
             await _sessions.PlayNowAsync(target, movie.Id, cancellationToken).ConfigureAwait(false);
             LogPlayedAgain(profile.Name, playback.Client);
         }
+    }
+
+    /// <summary>Waits until the device both plays the video and receives commands.</summary>
+    /// <returns>The session that receives the commands, or null when the draw must be abandoned.</returns>
+    private async Task<string?> WaitForConnectionAsync(PlaybackStarted playback, string profile, CancellationToken cancellationToken)
+    {
+        var idle = TimeSpan.Zero;
+        for (var waited = TimeSpan.Zero; waited < _connectionTimeout; waited += _pollInterval)
+        {
+            var current = _sessions.GetNowPlayingItemId(playback.SessionId);
+            if (current == playback.ItemId)
+            {
+                if (_sessions.FindControllable(playback.SessionId) is { } target)
+                {
+                    return target;
+                }
+
+                idle = TimeSpan.Zero;
+            }
+            else if (current is not null || (idle += _pollInterval) > _idleTimeout)
+            {
+                LogPlaybackChanged(profile);
+                return null;
+            }
+
+            if (waited == TimeSpan.Zero)
+            {
+                LogWaiting(profile, playback.Client);
+            }
+
+            await Task.Delay(_pollInterval, _clock, cancellationToken).ConfigureAwait(false);
+        }
+
+        LogNotControllable(profile, playback.Client);
+        return null;
+    }
+
+    /// <summary>Gives a device that lost its connection a moment to come back, so that a command is not sent to nobody.</summary>
+    /// <returns>The session that receives the commands, or the last known one.</returns>
+    private async Task<string> ReconnectAsync(PlaybackStarted playback, string target, CancellationToken cancellationToken)
+    {
+        for (var waited = TimeSpan.Zero; waited < _reconnectTimeout; waited += _pollInterval)
+        {
+            // The session that plays disappears with the connection; the one that listens may remain.
+            if ((_sessions.FindControllable(playback.SessionId) ?? _sessions.FindControllable(target)) is { } found)
+            {
+                return found;
+            }
+
+            await Task.Delay(_pollInterval, _clock, cancellationToken).ConfigureAwait(false);
+        }
+
+        return target;
     }
 
     /// <summary>Stops the video and lets the player close.</summary>
     /// <returns>False when the device started something else meanwhile.</returns>
     private async Task<bool> StopVideoAsync(PlaybackStarted playback, string target, CancellationToken cancellationToken)
     {
-        await _sessions.StopAsync(target, cancellationToken).ConfigureAwait(false);
-        await WaitForEndAsync(playback, _stopTimeout, cancellationToken).ConfigureAwait(false);
-        await Task.Delay(_settleDelay, _clock, cancellationToken).ConfigureAwait(false);
+        // An app that fails to read the video directly opens it again by itself: it may do so right after the stop.
+        for (var i = 0; i < 2; i++)
+        {
+            await _sessions.StopAsync(target, cancellationToken).ConfigureAwait(false);
+            var ended = await WaitForEndAsync(playback, _stopTimeout, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(_settleDelay, _clock, cancellationToken).ConfigureAwait(false);
+            if (!ended || _sessions.GetNowPlayingItemId(playback.SessionId) != playback.ItemId)
+            {
+                break;
+            }
+        }
+
         return !HasMovedOn(playback);
     }
 
@@ -278,16 +367,22 @@ public sealed partial class DummyVideoTriggerService : IHostedService, IDisposab
     [LoggerMessage(Level = LogLevel.Information, Message = "Trigger '{Profile}': no movie matches the criteria")]
     private partial void LogNoMatch(string profile);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Trigger '{Profile}': waiting for {Client} to be reachable")]
+    private partial void LogWaiting(string profile, string? client);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Trigger '{Profile}' ignored: a draw is already in progress on this device")]
+    private partial void LogPending(string profile);
+
     [LoggerMessage(Level = LogLevel.Debug, Message = "Trigger '{Profile}' ignored: cooldown in progress")]
     private partial void LogCooldown(string profile);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Trigger '{Profile}' abandoned: the device moved on to something else")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Trigger '{Profile}' abandoned: the video is no longer playing")]
     private partial void LogPlaybackChanged(string profile);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Trigger '{Profile}' ignored: the session has no user")]
     private partial void LogNoUser(string profile);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Trigger '{Profile}' ignored: {Client} does not accept remote control")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Trigger '{Profile}' abandoned: {Client} is not connected to the server, or does not accept remote control")]
     private partial void LogNotControllable(string profile, string? client);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Trigger '{Profile}' ignored: the user may not play the chosen movie")]

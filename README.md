@@ -64,6 +64,8 @@ Click **What to watch?** and answer the three questions. Then click **Watch**, *
 
 The app must accept remote control from Jellyfin, as the official Android TV app does. If you restrict users to certain libraries, give them access to this one too. If nothing starts, the server log says why: look for `Trigger`.
 
+If the app has lost its connection to the server, the video keeps playing until it comes back, for two minutes at most, then the movie starts. Closing the video cancels the draw.
+
 ## Settings
 
 Everything is in **Dashboard → Keskonsregarde**. Each draw has a name, a mood, a running time and a watched status, and optionally genres, years, a minimum rating or a video of your own. The play icon tries a draw without starting anything.

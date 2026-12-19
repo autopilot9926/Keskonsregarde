@@ -57,6 +57,10 @@ public sealed class CooldownTracker
         }
     }
 
+    /// <summary>Ends a cooldown early.</summary>
+    /// <param name="key">The key.</param>
+    public void Release(string key) => _blockedUntil.TryRemove(key, out _);
+
     private void Prune(DateTimeOffset now)
     {
         foreach (var entry in _blockedUntil)

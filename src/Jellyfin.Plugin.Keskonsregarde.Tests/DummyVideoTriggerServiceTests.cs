@@ -252,11 +252,119 @@ public sealed class DummyVideoTriggerServiceTests : IDisposable
     public async Task A_device_that_does_not_confirm_the_stop_still_gets_the_movie()
     {
         _sessions.StopAsync(default!, default).ReturnsForAnyArgs(Task.CompletedTask);
+        _nowPlaying = _videoId;
 
         using var service = Service(Settings(_profile));
         await Run(service, _playback with { Client = "Jellyfin Android TV" });
 
         await _sessions.ReceivedWithAnyArgs(1).PlayNowAsync(default!, default, default);
+    }
+
+    [Theory]
+    [InlineData("Jellyfin for Android TV", 51)]
+    [InlineData("Jellyfin for Android TV", 110)]
+    [InlineData("Google Cast", 51)]
+    public async Task Waits_for_a_device_that_lost_its_connection(string client, int seconds)
+    {
+        var back = _clock.GetUtcNow().AddSeconds(seconds);
+        _sessions.FindControllable(Arg.Any<string>()).Returns(call => _clock.GetUtcNow() >= back ? call.Arg<string>() : null);
+
+        using var service = Service(Settings(_profile));
+        await Run(service, _playback with { Client = client });
+
+        await _sessions.Received(1).PlayNowAsync("tv", _movie.Id, Arg.Any<CancellationToken>());
+        Assert.Equal(_movie.Id, _nowPlaying);
+    }
+
+    [Fact]
+    public async Task Waits_while_the_server_has_forgotten_the_video()
+    {
+        // The session is created again when the connection comes back, and only knows the video at the next report.
+        var known = _clock.GetUtcNow().AddSeconds(12);
+        _sessions.GetNowPlayingItemId(Arg.Any<string>()).Returns(_ => _clock.GetUtcNow() >= known ? _nowPlaying : null);
+
+        using var service = Service(Settings(_profile));
+        await Run(service, _playback);
+
+        await _sessions.ReceivedWithAnyArgs(1).PlayNowAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task A_video_closed_by_the_user_starts_nothing_and_can_be_started_again_at_once()
+    {
+        _nowPlaying = null;
+        using var service = Service(Settings(new PluginSettings { TriggersEnabled = true, Profiles = [_profile], Cooldown = TimeSpan.FromHours(1) }));
+        await Run(service, _playback);
+        await AssertNothingPlayed();
+
+        _nowPlaying = _videoId;
+        await Run(service, _playback);
+        await _sessions.ReceivedWithAnyArgs(1).PlayNowAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task Two_starts_while_waiting_give_one_movie()
+    {
+        var back = _clock.GetUtcNow().AddSeconds(30);
+        _sessions.FindControllable(Arg.Any<string>()).Returns(call => _clock.GetUtcNow() >= back ? call.Arg<string>() : null);
+
+        using var service = Service(Settings(_profile));
+        var first = service.HandleAsync(_playback, _cancellation.Token);
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        await Run(service, _playback);
+        for (var i = 0; i < 4000 && !first.IsCompleted; i++)
+        {
+            _clock.Advance(TimeSpan.FromMilliseconds(i < 400 ? 50 : 250));
+            await Task.WhenAny(first, Task.Delay(1));
+        }
+
+        await first;
+        await _sessions.ReceivedWithAnyArgs(1).PlayNowAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task A_video_that_the_app_opens_again_after_the_stop_is_stopped_again()
+    {
+        var stops = 0;
+        ITimer? reopening = null;
+        _sessions.StopAsync(default!, default).ReturnsForAnyArgs(call =>
+        {
+            _nowPlaying = null;
+            if (++stops == 1)
+            {
+                reopening = _clock.CreateTimer(state => _nowPlaying = _videoId, null, TimeSpan.FromMilliseconds(600), Timeout.InfiniteTimeSpan);
+            }
+
+            return Task.CompletedTask;
+        });
+        _nowPlaying = _videoId;
+        stops = 0;
+
+        using var service = Service(Settings(_profile));
+        await Run(service, _playback with { Client = "Jellyfin for Android TV" });
+
+        Assert.NotNull(reopening);
+        Assert.Equal(2, stops);
+        Assert.Equal(_movie.Id, _nowPlaying);
+    }
+
+    [Fact]
+    public async Task A_connection_lost_during_the_stop_does_not_lose_the_movie()
+    {
+        var back = DateTimeOffset.MinValue;
+        _sessions.StopAsync(default!, default).ReturnsForAnyArgs(_ => { _nowPlaying = null; back = _clock.GetUtcNow().AddSeconds(8); return Task.CompletedTask; });
+        _nowPlaying = _videoId;
+        back = DateTimeOffset.MinValue;
+        _sessions.FindControllable(Arg.Any<string>()).Returns(call => _clock.GetUtcNow() >= back ? call.Arg<string>() : null);
+        DateTimeOffset? played = null;
+        _sessions.PlayNowAsync(default!, default, default).ReturnsForAnyArgs(_ => { played = _clock.GetUtcNow(); return Task.CompletedTask; });
+        _nowPlaying = _videoId;
+        played = null;
+
+        using var service = Service(Settings(_profile));
+        await Run(service, _playback with { Client = "Jellyfin for Android TV" });
+
+        Assert.True(played >= back);
     }
 
     [Theory]
@@ -299,9 +407,9 @@ public sealed class DummyVideoTriggerServiceTests : IDisposable
     private async Task Run(DummyVideoTriggerService service, PlaybackStarted playback)
     {
         var task = service.HandleAsync(playback, _cancellation.Token);
-        for (var i = 0; i < 400 && !task.IsCompleted; i++)
+        for (var i = 0; i < 4000 && !task.IsCompleted; i++)
         {
-            _clock.Advance(TimeSpan.FromMilliseconds(50));
+            _clock.Advance(TimeSpan.FromMilliseconds(i < 400 ? 50 : 250));
             await Task.WhenAny(task, Task.Delay(1));
         }
 
