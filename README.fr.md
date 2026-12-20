@@ -8,7 +8,7 @@ et Jellyfin choisit un film selon votre envie du moment.
 </p>
 
 <p align="center">
-<img alt="Jellyfin 12.4+" src="https://img.shields.io/badge/Jellyfin-12.4%2B-00a4dc">
+<img alt="Jellyfin 10.10+" src="https://img.shields.io/badge/Jellyfin-10.10%20to%2012.4%2B-00a4dc">
 <img alt="Licence GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-blue">
 </p>
 
@@ -49,7 +49,7 @@ et Jellyfin choisit un film selon votre envie du moment.
 3. Redémarrez Jellyfin quand il le demande (**Tableau de bord → Redémarrer**).
 4. Rechargez une fois le client web. Le bouton **Keskonsregarde ?** apparaît en haut de chaque page.
 
-Nécessite **Jellyfin 12.4 ou plus récent**. Testé avec l'image Docker officielle et l'image linuxserver.io, y compris derrière un reverse proxy avec une URL de base.
+Fonctionne avec **Jellyfin 10.10, 10.11 et 12.x** : le catalogue propose de lui-même la version adaptée à votre serveur. Testé avec Jellyfin 10.10.7, 10.11.0, 10.11.11, 12.0 et 12.4, l'image Docker officielle et l'image linuxserver.io, y compris derrière un reverse proxy avec une URL de base.
 
 ## Utilisation
 

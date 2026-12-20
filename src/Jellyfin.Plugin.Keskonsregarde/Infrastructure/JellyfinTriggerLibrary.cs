@@ -56,6 +56,8 @@ public sealed class JellyfinTriggerLibrary : ITriggerLibrary
             },
             refreshLibrary: false).ConfigureAwait(false);
 
+        await EnsureFolderAsync(folder).ConfigureAwait(false);
+
         if (FindId(folder) is { } id && _libraryManager.GetItemById(id) is { } library)
         {
             using var stream = new MemoryStream(picture);
@@ -67,6 +69,7 @@ public sealed class JellyfinTriggerLibrary : ITriggerLibrary
     /// <inheritdoc />
     public async Task RefreshAsync(string folder)
     {
+        await EnsureFolderAsync(folder).ConfigureAwait(false);
         if (FindId(folder) is { } id && _libraryManager.GetItemById(id) is { } library)
         {
             // Awaited rather than queued, so that the library is never removed in the middle of its scan. A lighter refresh would miss a change made less than a minute after the last one.
@@ -86,6 +89,18 @@ public sealed class JellyfinTriggerLibrary : ITriggerLibrary
         // Asking Jellyfin to refresh would scan every library of the server; updating the list of libraries is enough.
         await _libraryManager.RemoveVirtualFolder(name, refreshLibrary: false).ConfigureAwait(false);
         await _libraryManager.ValidateTopLibraryFolders(CancellationToken.None, removeRoot: true).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Up to 10.11.0, a library added without a scan is listed, but its folder only exists once Jellyfin has checked
+    /// its libraries again: until then it has no identifier and nothing can be scanned or shown.
+    /// </summary>
+    private async Task EnsureFolderAsync(string folder)
+    {
+        if (Find(folder) is not null && FindId(folder) is null)
+        {
+            await _libraryManager.ValidateTopLibraryFolders(CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     // Found by its folder, so that renaming the library in the dashboard is fine.

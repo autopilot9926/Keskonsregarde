@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Data.Enums;
+using Jellyfin.Plugin.Keskonsregarde.Compat;
 using Jellyfin.Plugin.Keskonsregarde.Core;
 using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
@@ -53,7 +54,7 @@ public sealed class JellyfinMediaRepository : IMediaRepository
             IsVirtualItem = false,
             IsPlayed = isPlayed,
             MinCommunityRating = minRating,
-            DtoOptions = new DtoOptions(false) { EnableImages = true }
+            DtoOptions = JellyfinCompat.MovieFields(withImages: true)
         };
 
         return [.. _libraryManager.GetItemList(query).Select(item => ToCandidate(item, isPlayed))];
@@ -99,7 +100,7 @@ public sealed class JellyfinMediaRepository : IMediaRepository
             IncludeItemTypes = [BaseItemKind.Movie, BaseItemKind.Video],
             Recursive = true,
             IsVirtualItem = false,
-            DtoOptions = new DtoOptions(false)
+            DtoOptions = JellyfinCompat.MovieFields(withImages: false)
         };
 
         return [.. _libraryManager.GetItemList(query)

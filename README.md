@@ -8,7 +8,7 @@ and Jellyfin picks a movie that matches your mood.
 </p>
 
 <p align="center">
-<img alt="Jellyfin 12.4+" src="https://img.shields.io/badge/Jellyfin-12.4%2B-00a4dc">
+<img alt="Jellyfin 10.10+" src="https://img.shields.io/badge/Jellyfin-10.10%20to%2012.4%2B-00a4dc">
 <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue">
 </p>
 
@@ -49,7 +49,7 @@ and Jellyfin picks a movie that matches your mood.
 3. Restart Jellyfin when asked (**Dashboard → Restart**).
 4. Reload the web client once. The **What to watch?** button now appears at the top of every page.
 
-Requires **Jellyfin 12.4 or later**. Tested with the official Docker image and the linuxserver.io image, including behind a reverse proxy with a base URL.
+Works with **Jellyfin 10.10, 10.11 and 12.x**: the catalog offers the build that suits your server by itself. Tested with Jellyfin 10.10.7, 10.11.0, 10.11.11, 12.0 and 12.4, the official Docker image and the linuxserver.io image, including behind a reverse proxy with a base URL.
 
 ## Usage
 
